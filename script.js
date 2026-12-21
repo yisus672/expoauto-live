@@ -166,6 +166,9 @@
     let registrationsChannel = null;
     let sharedRegistrationsTimer = null;
     let generatedPassRegistration = null;
+    let lastCameraScan = { code: '', at: 0 };
+    const announcedSuccessfulScans = new Set();
+    const announcedDuplicateScans = new Set();
     const supabaseClient = window.supabase && window.SUPABASE_CONFIG
       ? window.supabase.createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.publishableKey)
       : null;
@@ -237,6 +240,7 @@
       toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-xl text-sm font-medium transition transform ${colors[type] || colors.info}`;
       toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base"></i><span>${message}</span>`;
       container.appendChild(toast);
+      while (container.children.length > 3) container.firstElementChild.remove();
       setTimeout(() => {
         toast.style.opacity = '0';
         toast.style.transform = 'translateY(8px)';
@@ -685,7 +689,11 @@
         { facingMode: 'environment' },
         { fps: 10, qrbox: { width: 220, height: 220 } },
         (decodedText) => {
-          processCheckIn(decodedText.trim());
+          const code = decodedText.trim();
+          const now = Date.now();
+          if (code === lastCameraScan.code && now - lastCameraScan.at < 2500) return;
+          lastCameraScan = { code, at: now };
+          processCheckIn(code);
         },
         () => {}
       ).then(() => {
@@ -737,7 +745,10 @@
       if (record.checkedIn) {
         box.className = 'rounded-xl p-4 text-sm font-medium bg-amber-500/20 border border-amber-500/40 text-amber-300';
         box.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> Pase ya utilizado: <strong>${record.name}</strong> (${record.id}) ingresó el ${record.checkInTime}.`;
-        showToast('Este pase ya fue utilizado previamente.', 'warning');
+        if (!announcedDuplicateScans.has(record.id)) {
+          announcedDuplicateScans.add(record.id);
+          showToast('Este pase ya fue utilizado previamente.', 'warning');
+        }
         return;
       }
 
@@ -757,7 +768,10 @@
 
       box.className = 'rounded-xl p-4 text-sm font-medium bg-emerald-500/20 border border-emerald-500/40 text-emerald-300';
       box.innerHTML = `<i class="fa-solid fa-circle-check mr-1.5"></i> Check-in aprobado: <strong>${record.name}</strong> (${record.id}) • ${now}`;
-      showToast(`Acceso permitido: ${record.name}`, 'success');
+      if (!announcedSuccessfulScans.has(record.id)) {
+        announcedSuccessfulScans.add(record.id);
+        showToast(`Acceso permitido: ${record.name}`, 'success');
+      }
     }
 
     function renderAttendanceTable() {
