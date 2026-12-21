@@ -315,9 +315,14 @@
           <h2 class="text-2xl sm:text-3xl font-bold text-white">Escaneo QR y Check-in</h2>
           <p class="text-slate-400 text-sm">Panel de organizador para validación de pases en tiempo real.</p>
         </div>
-        <button onclick="exportAttendanceCSV()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition flex items-center gap-2 self-start sm:self-auto">
-          <i class="fa-solid fa-file-csv"></i> Exportar Lista CSV
-        </button>
+        <div class="flex flex-wrap gap-2 self-start sm:self-auto">
+          <button onclick="exportAttendanceCSV()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition flex items-center gap-2">
+            <i class="fa-solid fa-file-csv"></i> Exportar Lista CSV
+          </button>
+          <button onclick="exitAdminMode()" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-sm font-semibold transition flex items-center gap-2">
+            <i class="fa-solid fa-right-from-bracket"></i> Salir del modo administrador
+          </button>
+        </div>
       </div>
 
       <!-- Check-in Metrics -->

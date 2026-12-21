@@ -321,6 +321,22 @@
       }, 100);
     }
 
+    async function exitAdminMode() {
+      if (supabaseClient) await supabaseClient.auth.signOut();
+      adminAuthenticated = false;
+      if (isScanning) stopQrScanner();
+      if (sharedRegistrationsTimer) {
+        clearInterval(sharedRegistrationsTimer);
+        sharedRegistrationsTimer = null;
+      }
+      if (registrationsChannel) {
+        await supabaseClient.removeChannel(registrationsChannel);
+        registrationsChannel = null;
+      }
+      if (history.replaceState) history.replaceState(null, '', location.pathname);
+      navigateTo('inicio');
+    }
+
     async function loginAdmin(event) {
       if (event) event.preventDefault();
       const email = document.getElementById('adminEmailInput').value.trim().toLowerCase();
@@ -912,7 +928,8 @@
       document.getElementById('adminEmailInput').value = window.SUPABASE_CONFIG.adminEmail;
       document.getElementById('adminLoginForm').addEventListener('submit', loginAdmin);
       await refreshAdminSession();
-      if (adminAuthenticated) openAdminCheckin();
-      else navigateTo('admin');
+      if (window.location.hash === '#checkin' && adminAuthenticated) openAdminCheckin();
+      else if (window.location.hash === '#checkin') navigateTo('admin');
+      else navigateTo('inicio');
     });
 
