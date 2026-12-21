@@ -261,6 +261,14 @@
       }, 0);
     }
 
+    function openAdminCheckin() {
+      navigateTo('checkin');
+      setTimeout(() => {
+        const scanner = document.getElementById('qrReader');
+        if (scanner) scanner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 100);
+    }
+
     async function loginAdmin(event) {
       if (event) event.preventDefault();
       const email = document.getElementById('adminEmailInput').value.trim().toLowerCase();
@@ -288,11 +296,11 @@
         message.textContent = 'Correo o contraseña incorrectos.';
         return;
       }
-      await refreshAdminSession();
+      adminAuthenticated = true;
       message.className = 'text-sm text-emerald-400';
       message.textContent = 'Acceso autorizado.';
       document.getElementById('adminPasswordInput').value = '';
-      navigateTo('checkin');
+      openAdminCheckin();
     }
 
     function toggleMobileMenu() {
@@ -828,6 +836,7 @@
       document.getElementById('adminEmailInput').value = window.SUPABASE_CONFIG.adminEmail;
       document.getElementById('adminLoginForm').addEventListener('submit', loginAdmin);
       await refreshAdminSession();
-      navigateTo(adminAuthenticated ? 'checkin' : 'admin');
+      if (adminAuthenticated) openAdminCheckin();
+      else navigateTo('admin');
     });
 
