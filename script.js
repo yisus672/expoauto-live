@@ -315,10 +315,6 @@
       renderAttendanceTable();
       if (history.replaceState) history.replaceState(null, '', '#checkin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      setTimeout(() => {
-        const scanner = document.getElementById('qrReader');
-        if (scanner) scanner.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 100);
     }
 
     async function exitAdminMode() {
