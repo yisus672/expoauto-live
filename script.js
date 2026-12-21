@@ -329,8 +329,13 @@
         await supabaseClient.removeChannel(registrationsChannel);
         registrationsChannel = null;
       }
-      if (history.replaceState) history.replaceState(null, '', location.pathname);
-      navigateTo('inicio');
+      if (history.replaceState) history.replaceState(null, '', location.pathname + '#admin');
+      navigateTo('admin');
+      const message = document.getElementById('adminAccessMessage');
+      if (message) {
+        message.className = 'text-sm text-slate-400';
+        message.textContent = 'Sesión cerrada. Inicia sesión nuevamente para acceder al Check-in.';
+      }
     }
 
     async function loginAdmin(event) {
@@ -926,6 +931,7 @@
       await refreshAdminSession();
       if (window.location.hash === '#checkin' && adminAuthenticated) openAdminCheckin();
       else if (window.location.hash === '#checkin') navigateTo('admin');
+      else if (window.location.hash === '#admin') navigateTo('admin');
       else navigateTo('inicio');
     });
 
