@@ -163,6 +163,8 @@
 
     let html5QrScanner = null;
     let isScanning = false;
+    let registrationsChannel = null;
+    let sharedRegistrationsTimer = null;
     const supabaseClient = window.supabase && window.SUPABASE_CONFIG
       ? window.supabase.createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.publishableKey)
       : null;
@@ -174,6 +176,45 @@
       const sessionEmail = data.session?.user?.email?.toLowerCase();
       const allowedEmail = window.SUPABASE_CONFIG.adminEmail.toLowerCase();
       adminAuthenticated = Boolean(data.session && sessionEmail === allowedEmail);
+    }
+
+    function mapSupabaseRegistration(row) {
+      return {
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        phone: row.phone,
+        eventId: row.event_id,
+        eventName: row.event_name,
+        eventDate: row.event_date,
+        category: row.category,
+        club: row.club || '',
+        checkedIn: Boolean(row.checked_in),
+        checkInTime: row.check_in_time
+      };
+    }
+
+    async function refreshSharedRegistrations() {
+      if (!supabaseClient || !adminAuthenticated) return;
+      const { data, error } = await supabaseClient
+        .from('registrations')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) return;
+
+      registrations = (data || []).map(mapSupabaseRegistration);
+      saveRegistrations();
+      updateMetrics();
+      renderAttendanceTable();
+    }
+
+    function subscribeSharedRegistrations() {
+      if (!supabaseClient || !adminAuthenticated) return;
+      if (registrationsChannel) return;
+      registrationsChannel = supabaseClient
+        .channel('admin-registrations')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'registrations' }, refreshSharedRegistrations)
+        .subscribe();
     }
 
     // ---------- TOAST NOTIFICATIONS ----------
@@ -261,11 +302,15 @@
       }, 0);
     }
 
-    function openAdminCheckin() {
+    async function openAdminCheckin() {
       adminAuthenticated = true;
       document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
       const checkinView = document.getElementById('view-checkin');
       if (checkinView) checkinView.classList.add('active');
+      await refreshSharedRegistrations();
+      subscribeSharedRegistrations();
+      if (sharedRegistrationsTimer) clearInterval(sharedRegistrationsTimer);
+      sharedRegistrationsTimer = setInterval(refreshSharedRegistrations, 15000);
       updateMetrics();
       renderAttendanceTable();
       if (history.replaceState) history.replaceState(null, '', '#checkin');
@@ -519,6 +564,23 @@
 
       registrations.unshift(newReg);
       saveRegistrations();
+      if (supabaseClient) {
+        supabaseClient.from('registrations').insert({
+          id: newReg.id,
+          name: newReg.name,
+          email: newReg.email,
+          phone: newReg.phone,
+          event_id: newReg.eventId,
+          event_name: newReg.eventName,
+          event_date: newReg.eventDate,
+          category: newReg.category,
+          club: newReg.club,
+          checked_in: false,
+          check_in_time: null
+        }).then(({ error }) => {
+          if (error) console.warn('No se pudo compartir el registro:', error.message);
+        });
+      }
       updateMetrics();
       populateEventSelect();
       renderEvents();
@@ -601,7 +663,7 @@
       processCheckIn(val);
     }
 
-    function processCheckIn(query) {
+    async function processCheckIn(query) {
       const q = query.toLowerCase();
       const record = registrations.find(r =>
         r.id.toLowerCase() === q || r.email.toLowerCase() === q || r.name.toLowerCase() === q
@@ -627,6 +689,13 @@
       record.checkedIn = true;
       record.checkInTime = now;
       saveRegistrations();
+      if (supabaseClient) {
+        const { error } = await supabaseClient
+          .from('registrations')
+          .update({ checked_in: true, check_in_time: now })
+          .eq('id', record.id);
+        if (error) console.warn('No se pudo compartir el check-in:', error.message);
+      }
       updateMetrics();
       renderAttendanceTable();
 

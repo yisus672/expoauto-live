@@ -26,6 +26,56 @@ $$;
 
 grant execute on function public.is_admin() to authenticated;
 
+create table if not exists public.registrations (
+  id text primary key,
+  name text not null,
+  email text not null,
+  phone text not null,
+  event_id text not null,
+  event_name text not null,
+  event_date text not null,
+  category text not null,
+  club text not null default '',
+  checked_in boolean not null default false,
+  check_in_time text,
+  created_at timestamptz not null default now()
+);
+
+grant insert on public.registrations to anon, authenticated;
+grant select, update on public.registrations to authenticated;
+
+alter table public.registrations enable row level security;
+
+drop policy if exists "Public can create registrations" on public.registrations;
+create policy "Public can create registrations"
+on public.registrations for insert
+to anon, authenticated
+with check (true);
+
+drop policy if exists "Admins read registrations" on public.registrations;
+create policy "Admins read registrations"
+on public.registrations for select
+to authenticated
+using (public.is_admin());
+
+drop policy if exists "Admins update registrations" on public.registrations;
+create policy "Admins update registrations"
+on public.registrations for update
+to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'registrations'
+  ) then
+    alter publication supabase_realtime add table public.registrations;
+  end if;
+end $$;
+
 -- Replace or add policies for your protected tables with:
 -- create policy "Admins manage protected data"
 -- on public.TU_TABLA
