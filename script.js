@@ -165,6 +165,7 @@
     let isScanning = false;
     let registrationsChannel = null;
     let sharedRegistrationsTimer = null;
+    let generatedPassRegistration = null;
     const supabaseClient = window.supabase && window.SUPABASE_CONFIG
       ? window.supabase.createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.publishableKey)
       : null;
@@ -310,7 +311,7 @@
       await refreshSharedRegistrations();
       subscribeSharedRegistrations();
       if (sharedRegistrationsTimer) clearInterval(sharedRegistrationsTimer);
-      sharedRegistrationsTimer = setInterval(refreshSharedRegistrations, 15000);
+      sharedRegistrationsTimer = setInterval(refreshSharedRegistrations, 5000);
       updateMetrics();
       renderAttendanceTable();
       if (history.replaceState) history.replaceState(null, '', '#checkin');
@@ -628,9 +629,47 @@
 
       document.getElementById('generatedPassWrapper').classList.remove('hidden');
       document.getElementById('generatedPassWrapper').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      generatedPassRegistration = newReg;
       this.reset();
       showToast(`Pase ${passId} generado correctamente.`, 'success');
     });
+
+    async function cancelMyRegistration() {
+      if (!generatedPassRegistration) {
+        showToast('No hay un registro activo para cancelar.', 'warning');
+        return;
+      }
+
+      const email = prompt('Confirma tu correo electrónico para cancelar el registro:');
+      if (email === null) return;
+      if (email.trim().toLowerCase() !== generatedPassRegistration.email.toLowerCase()) {
+        showToast('El correo no coincide con el registro.', 'error');
+        return;
+      }
+      if (!confirm('¿Seguro que deseas cancelar este registro? Esta acción no se puede deshacer.')) return;
+
+      if (!supabaseClient) {
+        showToast('No se pudo conectar con el servicio de registros.', 'error');
+        return;
+      }
+      const { data, error } = await supabaseClient.rpc('cancel_registration', {
+        p_id: generatedPassRegistration.id,
+        p_email: email.trim()
+      });
+      if (error || !data) {
+        showToast('No se pudo cancelar el registro.', 'error');
+        return;
+      }
+
+      registrations = registrations.filter(r => r.id !== generatedPassRegistration.id);
+      saveRegistrations();
+      updateMetrics();
+      renderAttendanceTable();
+      renderEvents();
+      document.getElementById('generatedPassWrapper').classList.add('hidden');
+      generatedPassRegistration = null;
+      showToast('Registro cancelado correctamente.', 'success');
+    }
 
     // ---------- VIEW 3: QR SCANNER & CHECK-IN ----------
     function startQrScanner() {
@@ -926,8 +965,18 @@
       renderClubs();
       updateMetrics();
       renderAttendanceTable();
-      document.getElementById('adminEmailInput').value = window.SUPABASE_CONFIG.adminEmail;
+      document.getElementById('adminEmailInput').value = '';
       document.getElementById('adminLoginForm').addEventListener('submit', loginAdmin);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && adminAuthenticated && document.getElementById('view-checkin')?.classList.contains('active')) {
+          refreshSharedRegistrations();
+        }
+      });
+      window.addEventListener('focus', () => {
+        if (adminAuthenticated && document.getElementById('view-checkin')?.classList.contains('active')) {
+          refreshSharedRegistrations();
+        }
+      });
       await refreshAdminSession();
       if (window.location.hash === '#checkin' && adminAuthenticated) openAdminCheckin();
       else if (window.location.hash === '#checkin') navigateTo('admin');
