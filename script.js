@@ -262,7 +262,14 @@
     }
 
     function openAdminCheckin() {
-      navigateTo('checkin');
+      adminAuthenticated = true;
+      document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+      const checkinView = document.getElementById('view-checkin');
+      if (checkinView) checkinView.classList.add('active');
+      updateMetrics();
+      renderAttendanceTable();
+      if (history.replaceState) history.replaceState(null, '', '#checkin');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       setTimeout(() => {
         const scanner = document.getElementById('qrReader');
         if (scanner) scanner.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -291,12 +298,12 @@
       }
 
       const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-      if (error || data.user?.email?.toLowerCase() !== window.SUPABASE_CONFIG.adminEmail.toLowerCase()) {
+      const signedInEmail = (data.session?.user?.email || data.user?.email || '').toLowerCase();
+      if (error || !data.session || signedInEmail !== window.SUPABASE_CONFIG.adminEmail.toLowerCase()) {
         message.className = 'text-sm text-red-400';
         message.textContent = 'Correo o contraseña incorrectos.';
         return;
       }
-      adminAuthenticated = true;
       message.className = 'text-sm text-emerald-400';
       message.textContent = 'Acceso autorizado.';
       document.getElementById('adminPasswordInput').value = '';
