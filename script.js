@@ -167,7 +167,6 @@
       ? window.supabase.createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.publishableKey)
       : null;
     let adminAuthenticated = false;
-    let pendingAdminEmail = '';
 
     async function refreshAdminSession() {
       if (!supabaseClient) return;
@@ -257,17 +256,24 @@
         const message = document.getElementById('adminAccessMessage');
         if (message) {
           message.className = 'text-sm text-amber-400';
-          message.textContent = 'El área de Check-in requiere verificar el código de administrador.';
+          message.textContent = 'El área de Check-in requiere iniciar sesión como administrador.';
         }
       }, 0);
     }
 
-    async function sendAdminCode() {
+    async function loginAdmin(event) {
+      if (event) event.preventDefault();
       const email = document.getElementById('adminEmailInput').value.trim().toLowerCase();
+      const password = document.getElementById('adminPasswordInput').value;
       const message = document.getElementById('adminAccessMessage');
       if (!supabaseClient) {
         message.className = 'text-sm text-red-400';
         message.textContent = 'No se pudo cargar el servicio de autenticación.';
+        return;
+      }
+      if (!email || !password) {
+        message.className = 'text-sm text-amber-400';
+        message.textContent = 'Ingresa el correo y la contraseña.';
         return;
       }
       if (email !== window.SUPABASE_CONFIG.adminEmail.toLowerCase()) {
@@ -276,41 +282,16 @@
         return;
       }
 
-      pendingAdminEmail = email;
-      const { error } = await supabaseClient.auth.signInWithOtp({
-        email,
-        options: { shouldCreateUser: false }
-      });
-      if (error) {
-        message.className = 'text-sm text-red-400';
-        message.textContent = 'No se pudo enviar el código. Verifica la configuración de correo y el usuario administrador.';
-        return;
-      }
-      message.className = 'text-sm text-emerald-400';
-      message.textContent = 'Código enviado al correo autorizado.';
-    }
-
-    async function verifySupabaseAdminCode() {
-      const token = document.getElementById('adminCodeInput').value.trim();
-      const message = document.getElementById('adminAccessMessage');
-      if (!supabaseClient || !pendingAdminEmail) {
-        message.className = 'text-sm text-amber-400';
-        message.textContent = 'Primero solicita el código por correo.';
-        return;
-      }
-      const { data, error } = await supabaseClient.auth.verifyOtp({
-        email: pendingAdminEmail,
-        token,
-        type: 'email'
-      });
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
       if (error || data.user?.email?.toLowerCase() !== window.SUPABASE_CONFIG.adminEmail.toLowerCase()) {
         message.className = 'text-sm text-red-400';
-        message.textContent = 'Código incorrecto o expirado.';
+        message.textContent = 'Correo o contraseña incorrectos.';
         return;
       }
       await refreshAdminSession();
       message.className = 'text-sm text-emerald-400';
       message.textContent = 'Acceso autorizado.';
+      document.getElementById('adminPasswordInput').value = '';
       navigateTo('checkin');
     }
 
@@ -823,7 +804,7 @@
     });
 
     // ---------- INIT ----------
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       const backgroundAudio = document.getElementById('backgroundAudio');
       if (backgroundAudio) {
         const startBackgroundAudio = () => {
@@ -845,7 +826,8 @@
       updateMetrics();
       renderAttendanceTable();
       document.getElementById('adminEmailInput').value = window.SUPABASE_CONFIG.adminEmail;
-      refreshAdminSession();
-      navigateTo('inicio');
+      document.getElementById('adminLoginForm').addEventListener('submit', loginAdmin);
+      await refreshAdminSession();
+      navigateTo(adminAuthenticated ? 'checkin' : 'admin');
     });
 
