@@ -1,0 +1,4 @@
+PaseID,Nombre,Correo,Telefono,Evento,Categoria,Club,Asistio,HoraCheckIn
+APEX-120097,"Jesus Sanchez",jesus@gmail.com,7221694894,"Cuarto de Milla",Cuarto de Milla,"Independiente",NO,
+APEX-104521,"Alejandro Gómez",alejandro.g@ejemplo.com,7221002233,"Nocturno Car Show & Tuning Fest",Tuning,"Midnight Racers MX",SI,15/11/2026 18:14:22
+APEX-209834,"Sofía Martínez",sofia.m@ejemplo.com,7224445566,"Reto Cuarto de Milla — Fecha 4",Cuarto de Milla,"Torque Puro Racing",NO,
